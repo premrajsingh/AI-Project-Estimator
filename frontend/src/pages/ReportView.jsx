@@ -134,6 +134,7 @@ const ReportView = () => {
   ).toUpperCase().replace(/_/g, ' ') || 'PROJECT ANALYSIS';
   const healthScore = Math.max(40, 100 - (project.metrics?.avg_complexity * 2) - (project.metrics?.duplication_percentage || 0));
   const isDelayed = project.risks?.some(r => r.type.toLowerCase().includes('schedule') || r.type.toLowerCase().includes('velocity'));
+  const confidence = Math.round((project.estimations?.confidence || 0) * 100);
   const generatedDate = project.created_at ? new Date(project.created_at).toLocaleDateString() : new Date().toLocaleDateString();
 
   return (
@@ -153,7 +154,7 @@ const ReportView = () => {
           <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center">
             Project Analysis Report
           </h1>
-          <p className="text-slate-500 text-sm mt-1 font-mono">Generated on {generatedDate} • AI Confidence: 94%</p>
+          <p className="text-slate-500 text-sm mt-1 font-mono">Generated on {generatedDate}{confidence > 0 && ` • AI Confidence: ${confidence}%`}</p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -199,28 +200,12 @@ const ReportView = () => {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
 
         {/* 1. Large Health Score Column */}
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-8 flex flex-col items-center text-center shadow-lg relative overflow-hidden group">
+        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-8 flex flex-col items-center justify-center text-center shadow-lg relative overflow-hidden group">
           <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/10 rounded-full blur-[60px] pointer-events-none group-hover:bg-cyan-500/20 transition-all"></div>
 
           <CircularProgress value={healthScore.toFixed(0)} label="HEALTHY" />
 
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-white mt-4 mb-2">System Health</h2>
-          <p className="text-slate-500 dark:text-slate-400 text-sm leading-relaxed mb-10 max-w-[250px] font-mono">
-            AI Prediction:<br />Optimal trajectory for Q4 launch. Velocity stable.
-          </p>
-
-          <div className="mt-auto w-full flex justify-between items-end border-t border-slate-200 dark:border-slate-800 pt-6">
-            <div className="text-left">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">PREV:</span>
-              <div className="text-xl font-bold text-slate-700 dark:text-slate-300">82%</div>
-            </div>
-            <div className="text-right flex flex-col items-end">
-              <span className="text-emerald-400 font-bold text-lg mb-0.5">+5%</span>
-              <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 flex items-center py-0.5 rounded text-[10px] font-black uppercase tracking-wider shadow-[0_0_10px_rgba(16,185,129,0.1)]">
-                <span className="mr-1">↗</span> Efficiency
-              </span>
-            </div>
-          </div>
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white mt-4">System Health</h2>
         </div>
 
         {/* 2. Middle Column: Metrics & Timeline */}
@@ -238,10 +223,6 @@ const ReportView = () => {
                 <div className="bg-blue-500/20 p-2.5 rounded-xl border border-blue-500/30">
                   <Clock className="w-5 h-5 text-blue-400" />
                 </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded text-xs font-bold border border-emerald-500/20">-12% Budget</span>
-                <div className="flex-1 h-1 bg-slate-100 dark:bg-slate-800 rounded-full"><div className="w-3/4 h-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></div></div>
               </div>
             </div>
 
@@ -261,12 +242,6 @@ const ReportView = () => {
                   </div>
                 </div>
                 <div className="bg-emerald-500/10 p-2.5 rounded-xl border border-emerald-500/20 text-emerald-400 font-bold">₹</div>
-              </div>
-              <div className="flex items-center gap-3 mt-auto">
-                <span className="bg-red-500/10 text-red-400 px-2 py-0.5 rounded text-xs font-bold border border-red-500/20">+5% MoM</span>
-                <span className="text-xs font-mono text-slate-500 uppercase">Trending Up</span>
-                {/* Mini sparkline */}
-                <svg className="w-10 h-4 ml-auto" viewBox="0 0 40 16"><path d="M0,12 L10,8 L20,14 L40,2" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </div>
             </div>
 
@@ -339,8 +314,9 @@ const ReportView = () => {
             {(() => {
               const totalDays = project.estimations?.predicted_time_days || 0;
               const totalWeeks = Math.max(4, Math.ceil(totalDays / 7));
-              const mid1 = Math.round(totalWeeks * 0.33);
-              const mid2 = Math.round(totalWeeks * 0.66);
+              // Even steps from week 1 to the last week, so no week shows up twice
+              const mid1 = 1 + Math.round((totalWeeks - 1) / 3);
+              const mid2 = 1 + Math.round(((totalWeeks - 1) * 2) / 3);
               return (
                 <div className="flex justify-between text-[10px] font-black uppercase text-slate-600 tracking-widest mt-6 px-2">
                   <span>Week 1</span>
